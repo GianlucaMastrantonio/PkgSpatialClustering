@@ -25,7 +25,7 @@
 #end
 
 
-
+ 
 function sampling_mcmc(iterations, obj_graph_mcmc::GraphCluter_Vers6, obj_graph_prop::GraphCluter_Vers6, obj_mixture_mcmc::TestMixture_V5, obj_mixture_prop::TestMixture_V5, obj_data_mcmc::TD, obj_data_prop::TD, obj_prior::PriorsMod1_V6, temperature::Float64, adaptive_mcmc::Vector{MultiType1_V3}, obj_cohesion_mcmc::TC, obj_cohesion_prop::TC) where {TD<:GeneralData,TC<:CohesionFunction}
 
 
