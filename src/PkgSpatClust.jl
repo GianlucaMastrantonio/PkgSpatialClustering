@@ -45,6 +45,7 @@ include(joinpath("parallel_tempering.jl"))
 
 #include(joinpath("sampling_gp.jl"))
 
-export GraphCluter_Vers6, TestMixture_V5, spatial_cluster_v1, PriorsMod1_V6, GpDataMarginalized_Vers9, MultiType1_V3, CohesionFunction1_T1, NoCohesionFunction1_T1
+export 
+GraphCluter_Vers8, IndData_V1, TestMixture_V5, spatial_cluster_v1, PriorsMod1_V7, GpDataMarginalized_Vers9, MultiType1_V3, CohesionFunction1_T1, CohesionFunctionDP_T2, UniType1_V5, LEROUX_Vers9, NoCohesionFunction1_T1
 
 end # module PkgSpatClust

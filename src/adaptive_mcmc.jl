@@ -114,3 +114,85 @@ function update_amcmc(amcmc::MultiType1_V3, iteration::Int64, accept::Bool, alph
 
 
 end
+
+
+
+
+
+struct UniType1_V5 <: AdaptiveMCMC
+
+  
+  
+  sd::Vector{Float64}
+  accept_rate::Vector{Float64}
+
+  iter_start::Int64
+  iter_end::Int64
+
+  par_a::Float64
+  par_b::Float64
+
+  n_batch::Int64
+  target_alpha::Float64
+  function UniType1_V5(
+    sd::Vector{Float64},
+    accept_rate::Vector{Float64},
+
+    iter_start::Int64,
+    iter_end::Int64,
+
+    par_a::Float64,
+    par_b::Float64,
+    n_batch::Int64,
+    target_alpha::Float64
+  )
+
+    new(sd, accept_rate, iter_start, iter_end, par_a, par_b, n_batch, target_alpha)
+
+  end
+
+end
+
+function UniType1_V5(;sd_par::Float64,
+    
+
+  iter_start::Int64,
+  iter_end::Int64,
+
+  par_a::Float64,
+  par_b::Float64,
+  n_batch::Int64,
+  target_alpha)
+
+  accept_rate::Vector{Float64} = [0.0]
+
+  UniType1_V5([sd_par], accept_rate, iter_start, iter_end, par_a, par_b, n_batch,target_alpha)
+
+end
+
+
+#function sample_amcmc(amcmc::UniType1_V5)
+
+#  amcmc.par_prop .= amcmc.lambda[1]^0.5 .* cholesky(amcmc.cov_mat + amcmc.diag_mat).L * rand(Normal(), amcmc.dimension) .+ amcmc.par_acc
+
+#end
+
+function update_amcmc(amcmc::UniType1_V5, iteration::Int64, accept::Bool, alpha_mh::Float64)
+
+  amcmc.accept_rate[1] += alpha_mh
+  
+  if mod(iteration, amcmc.n_batch) == 0
+    gamma::Float64 = amcmc.par_a / (amcmc.par_b + iteration) 
+    amcmc.accept_rate[1] = amcmc.accept_rate[1] / amcmc.n_batch
+
+    if iteration >= amcmc.iter_start & iteration <= amcmc.iter_end
+
+        amcmc.sd[1] = exp( log(amcmc.sd[1]) + gamma * (amcmc.accept_rate[1] - amcmc.target_alpha) )
+
+    end
+    amcmc.accept_rate[1] = 0.0
+
+  end
+
+
+end

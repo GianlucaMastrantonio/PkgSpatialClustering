@@ -1,33 +1,69 @@
 abstract type CohesionFunction end
 
-struct CohesionFunction1_T1 <: CohesionFunction
+# ! no coesione
+struct NoCohesionFunction1_T1 <: CohesionFunction
+
+    
+
+    function NoCohesionFunction1_T1()
+
+        new()
+
+    end
+
+end
+
+function create_same_object(obj::NoCohesionFunction1_T1)
+
+    return NoCohesionFunction1_T1()
+
+end
+
+
+
+
+# ! DP 
+struct CohesionFunctionDP_T2 <: CohesionFunction
 
     alpha::Vector{Float64}
+    do_samp::Bool
     
-    function CohesionFunction1_T1(alpha::Vector{Float64})
+    function CohesionFunctionDP_T2(alpha::Vector{Float64}, do_samp::Bool)
 
-        new(alpha)
+        new(alpha, do_samp)
 
     end
 
 end
 
 
-function CohesionFunction1_T1(;parameter::Float64)
+function CohesionFunctionDP_T2(; parameter::Float64, do_samp::Bool=false)
 
-    CohesionFunction1_T1([parameter])
-
-end
-
-function create_same_object(obj::CohesionFunction1_T1)
-
-    return CohesionFunction1_T1(parameter = obj.alpha[1])
+    CohesionFunctionDP_T2([parameter], do_samp)
 
 end
 
+function create_same_object(obj::CohesionFunctionDP_T2)
+
+    return CohesionFunctionDP_T2(parameter=obj.alpha[1], do_samp=obj.do_samp)
+
+end
 
 
-function compute_cohesion(obj_cohesion::CohesionFunction1_T1, obj_mixture::TestMixture_V5)::Float64
+
+ 
+# ! compute
+function compute_cohesion(; obj_cohesion::CF, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD)::Float64 where {TD<:GeneralData,CF<:CohesionFunction}
+
+    return compute_cohesion_app(obj_cohesion , obj_graph , obj_mixture , obj_data )
+
+end
+function compute_cohesion_app(obj_cohesion::NoCohesionFunction1_T1, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD)::Float64 where {TD<:GeneralData}
+
+    return 0.0
+
+end
+function compute_cohesion_app(obj_cohesion::CohesionFunctionDP_T2, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD)::Float64 where {TD<:GeneralData}
 
     clust_n = countmap(obj_mixture.cluster)
     #println("clust_n=", clust_n)
@@ -38,32 +74,63 @@ function compute_cohesion(obj_cohesion::CohesionFunction1_T1, obj_mixture::TestM
         log_ret += log_alpha + 1.0*logfactorial(clust_n[k] -1)
 
     end
+
+    if length(clust_n) < obj_mixture.Kmax
+        for k in (length(clust_n)+1):obj_mixture.Kmax
+            log_ret += log_alpha
+        end
+    end
+        
+
     #println("log_ret=",log_ret)
     return log_ret
 end
 
 
 
-struct NoCohesionFunction1_T1 <: CohesionFunction
+#function compute_cohesion(; obj_cohesion::NoCohesionFunction1_T1, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD)::Float64 where {TD<:GeneralData}
 
 
+#    return 0.0
+#end
 
-    function NoCohesionFunction1_T1()
 
-        new( )
+# ! sampel hyperparameters
 
+#function sample_cohesion_par(; obj_cohesion::CF, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD, obj_prior::PriorsMod1_V7) where {TD<:GeneralData,CF<:CohesionFunction}
+
+#    sample_cohesion_par_app(obj_cohesion, obj_graph, obj_mixture, obj_data, obj_prior)
+
+#end
+
+function sample_cohesion_par(obj_cohesion::NoCohesionFunction1_T1, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD, obj_prior::PriorsMod1_V7) where {TD<:GeneralData}
+
+     
+
+end
+
+function sample_cohesion_par(obj_cohesion::CohesionFunctionDP_T2, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD, obj_prior::PriorsMod1_V7) where {TD<:GeneralData}
+
+    if obj_cohesion.do_samp == true
+        prior = obj_prior.alpha
+        n::Int64 = obj_data.n_points
+        n_clust::Int64 = obj_mixture.K[1]
+        # Step 1: sample auxiliary variable
+        psi::Float64 = rand(Beta(obj_cohesion.alpha[1] + 1, n))
+
+        # Step 2: compute mixture weight
+        pi_psi::Float64 = (params(prior)[1] + n_clust - 1.0) / (n * (params(prior)[2] - log(psi)) + params(prior)[1] + n_clust - 1.0)
+
+        # Step 3: sample new eta
+        if (rand(Uniform(0.0, 1.0)) < pi_psi)
+            obj_cohesion.alpha[1] = rand(Gamma(params(prior)[1] + n_clust, 1.0 / (params(prior)[2] - log(psi))))
+        else
+            obj_cohesion.alpha[1] = rand(Gamma(params(prior)[1] + n_clust - 1.0, 1.0 / (params(prior)[2] - log(psi))))
+
+        end
     end
-
-end
-
-function create_same_object(obj::NoCohesionFunction1_T1)
-
-    return NoCohesionFunction1_T1( )
-
-end
-
-function compute_cohesion(obj_cohesion::NoCohesionFunction1_T1, obj_mixture::TestMixture_V5)::Float64
+    
+    #println(obj_cohesion.alpha[1])
 
     
-    return 0.0
 end

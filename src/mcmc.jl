@@ -1,166 +1,312 @@
 function spatial_cluster_v1(;
-    iter_mcmc::@NamedTuple{iterations::Int64, burnin::Int64, thin::Int64, n_chains::Int64}=(
-        iterations=1000,
-        burnin=100,
-        thin=1,
-        n_chains=1
-    ),
-    obj_graph::GraphCluter_Vers6,
-    obj_cluster::TestMixture_V5,
-    obj_data::TD,
-    obj_prior::PriorsMod1_V6,
-    temperatures::Vector{Float64}=[1.0],
-    amcmc::Vector{MultiType1_V3},
-    cohesion::TC
-) where {TD<:GeneralData,TC<:CohesionFunction}
+	iter_mcmc::@NamedTuple{iterations::Int64, burnin::Int64, thin::Int64, n_chains::Int64} = (
+		iterations = 1000,
+		burnin = 100,
+		thin = 1,
+		n_chains = 1,
+	),
+	obj_graph::GraphCluter_Vers8,
+	obj_cluster::TestMixture_V5,
+	obj_data::TD,
+	obj_prior::PriorsMod1_V7,
+	amcmc::Vector{MultiType1_V3},
+	amcmc_w::Matrix{UniType1_V5},
+	amcmc_phi::Vector{UniType1_V5},
+	amcmc_sigma2::Vector{UniType1_V5},
+	amcmc_tau2::Vector{UniType1_V5},
+	cohesion::TC,
+) where {TD <: GeneralData, TC <: CohesionFunction}
 
-    # indices
-    n_points = obj_data.n_points
-    n_temps = size(temperatures, 1)
-
-
-    obj_graph_mcmc::Vector{GraphCluter_Vers6} = [GraphCluter_Vers6(graph=obj_graph.graph, weight_mat=deepcopy(obj_graph.weight_mat), coords=obj_graph.coords, covariates=obj_graph.covariates, predictors=deepcopy(obj_graph.predictors)) for _ in 1:n_temps]
-    obj_graph_prop::Vector{GraphCluter_Vers6} = [GraphCluter_Vers6(graph=obj_graph.graph, weight_mat=deepcopy(obj_graph.weight_mat), coords=obj_graph.coords, covariates=obj_graph.covariates, predictors=deepcopy(obj_graph.predictors)) for _ in 1:n_temps]
-
-    obj_mixture_mcmc::Vector{TestMixture_V5} = [TestMixture_V5(Kmax=obj_cluster.Kmax, miss_edge_init=deepcopy(obj_cluster.miss_edge), obj_graph=obj_graph_mcmc[it], K_init=obj_cluster.K[1])[1] for it in 1:n_temps]
-
-    obj_mixture_prop::Vector{TestMixture_V5} = [TestMixture_V5(Kmax=obj_cluster.Kmax, miss_edge_init=deepcopy(obj_cluster.miss_edge), obj_graph=obj_graph_prop[it], K_init=obj_cluster.K[1])[1] for it in 1:n_temps]
-
-    obj_data_mcmc::Vector{GpDataMarginalized_Vers9} = [GpDataMarginalized_Vers9(obs=obj_data.obs, gp_init=deepcopy(obj_data.gp), mu_init=deepcopy(obj_data.mu), sigma2_init=deepcopy(obj_data.sigma2), tau2_init=deepcopy(obj_data.tau2), rho_init=deepcopy(obj_data.rho), obj_mixture=obj_mixture_mcmc[it], obj_graph=obj_graph_mcmc[it], temperature=temperatures[it]) for it in 1:n_temps]
-
-    obj_data_prop::Vector{GpDataMarginalized_Vers9} = [GpDataMarginalized_Vers9(obs=obj_data.obs, gp_init=deepcopy(obj_data.gp), mu_init=deepcopy(obj_data.mu), sigma2_init=deepcopy(obj_data.sigma2), tau2_init=deepcopy(obj_data.tau2), rho_init=deepcopy(obj_data.rho), obj_mixture=obj_mixture_mcmc[it], obj_graph=obj_graph_mcmc[it], temperature=temperatures[it]) for it in 1:n_temps]
-
-    adaptive_mcmc::Vector{Vector{MultiType1_V3}} = [[MultiType1_V3(parameters=amcmc[k].par_acc, cov_init=amcmc[k].cov_init, lambda_init=amcmc[k].lambda_init, diag_mat=amcmc[k].diag_mat, target_alpha=amcmc[k].target_alpha, iter_start=1, iter_end=deepcopy(amcmc[k].iter_end), par_a=deepcopy(amcmc[k].par_a), par_b=deepcopy(amcmc[k].par_b)) for k in 1:size(amcmc, 1)] for it in 1:n_temps]
-
-    obj_cohesion_mcmc = [create_same_object(cohesion) for it in 1:n_temps]
-    obj_cohesion_prop = [create_same_object(cohesion) for it in 1:n_temps]
-
-    ## iterations
-    iterations = iter_mcmc.iterations
-    burnin = iter_mcmc.burnin
-    thin = iter_mcmc.thin
-    sample_to_save = Int64(floor((iterations - burnin) / thin))
-    thin_burnin = burnin
-    iterations::Int64 = 0
-    p2 = Progress(
-        burnin + (sample_to_save - 1) * thin,
-        desc="iterations ",
-        offset=0,
-        showspeed=true,
-    )
+	# indices
+	n_points = obj_data.n_points
 
 
 
-    # output mcmc
-    zeta_out = zeros(Int64, n_points, sample_to_save)
-    K_out = zeros(Int64, sample_to_save)
-    miss_edge_out = zeros(Int64, sample_to_save, 2 * (obj_mixture_mcmc[1].Kmax - 1))
-    spanning_tree_out = zeros(Int64, n_points - 1, 2, sample_to_save)
+	obj_graph_mcmc::GraphCluter_Vers8 = GraphCluter_Vers8(
+		graph = obj_graph.graph,
+		weight_mat = deepcopy(obj_graph.weight_mat),
+		coords = obj_graph.coords,
+		covariates = obj_graph.covariates,
+		predictors = deepcopy(obj_graph.predictors),
+	)
+	obj_graph_prop::GraphCluter_Vers8 = GraphCluter_Vers8(
+		graph = obj_graph.graph,
+		weight_mat = deepcopy(obj_graph.weight_mat),
+		coords = obj_graph.coords,
+		covariates = obj_graph.covariates,
+		predictors = deepcopy(obj_graph.predictors),
+	)
 
-    index_node_weight_mat::Vector{Int64} = findall(x -> x != 0, obj_graph_mcmc[1].weight_mat[:])
-    w_index_out = zeros(Float64, size(index_node_weight_mat, 1), sample_to_save)
+	obj_mixture_mcmc::TestMixture_V5 = TestMixture_V5(
+		Kmax = obj_cluster.Kmax,
+		miss_edge_init = deepcopy(obj_cluster.miss_edge),
+		obj_graph = obj_graph_mcmc,
+		K_init = obj_cluster.K[1],
+	)[1]
 
-    sep_clust_out = zeros(Int64, obj_mixture_mcmc[1].Kmax - 1, 2, sample_to_save)
-    miss_edge_out = zeros(Int64, obj_mixture_mcmc[1].Kmax - 1, 2, sample_to_save)
-
-    n_cluster_out = zeros(Int64, sample_to_save)
-
-    mu_out = zeros(Float64, obj_mixture_mcmc[1].Kmax, sample_to_save)
-    tau2_out = zeros(Float64, obj_mixture_mcmc[1].Kmax, sample_to_save)
-    sigma2_out = zeros(Float64, obj_mixture_mcmc[1].Kmax, sample_to_save)
-    rho_out = zeros(Float64, obj_mixture_mcmc[1].Kmax, sample_to_save)
-    gp_out = zeros(Float64, n_points, obj_mixture_mcmc[1].Kmax, sample_to_save)
-
-    predictors_out = zeros(Float64, size(obj_graph_mcmc[1].predictors, 1), sample_to_save)
-
-    for it in 1:size(temperatures, 1)
-        for k in 1:obj_mixture_mcmc[it].K[1]
-            #println("k", k)
-            update_param_cluster(obj_data_mcmc[it], obj_mixture_mcmc[it], k::Int64, temperatures[it])
-        end
-    end
-
-
-    ### adapt 
+	obj_mixture_prop::TestMixture_V5 = TestMixture_V5(
+		Kmax = obj_cluster.Kmax,
+		miss_edge_init = deepcopy(obj_cluster.miss_edge),
+		obj_graph = obj_graph_prop,
+		K_init = obj_cluster.K[1],
+	)[1]
 
 
+	if typeof(obj_data) == GpDataMarginalized_Vers9
+		obj_data_mcmc = GpDataMarginalized_Vers9(
+			obs = obj_data.obs,
+			gp_init = deepcopy(obj_data.gp),
+			mu_init = deepcopy(obj_data.mu),
+			sigma2_init = deepcopy(obj_data.sigma2),
+			tau2_init = deepcopy(obj_data.tau2),
+			rho_init = deepcopy(obj_data.rho),
+			obj_mixture = obj_mixture_mcmc,
+			obj_graph = obj_graph_mcmc,
+			temperature = temperatures,
+		)
+
+		obj_data_prop = GpDataMarginalized_Vers9(
+			obs = obj_data.obs,
+			gp_init = deepcopy(obj_data.gp),
+			mu_init = deepcopy(obj_data.mu),
+			sigma2_init = deepcopy(obj_data.sigma2),
+			tau2_init = deepcopy(obj_data.tau2),
+			rho_init = deepcopy(obj_data.rho),
+			obj_mixture = obj_mixture_mcmc,
+			obj_graph = obj_graph_mcmc,
+			temperature = temperatures,
+		)
+	elseif typeof(obj_data) == IndData_V1
+
+		obj_data_mcmc = IndData_V1(
+			obs = obj_data.obs,
+			mu_init = deepcopy(obj_data.mu),
+			tau2_init = deepcopy(obj_data.tau2),
+			obj_mixture = obj_mixture_mcmc,
+			obj_graph = obj_graph_mcmc,
+		)
+
+		obj_data_prop = IndData_V1(
+			obs = obj_data.obs,
+			mu_init = deepcopy(obj_data.mu),
+			tau2_init = deepcopy(obj_data.tau2),
+			obj_mixture = obj_mixture_mcmc,
+			obj_graph = obj_graph_mcmc,
+		)
+
+	else
+		error("V1")
+	end
 
 
-    which_data_to_temp::Vector{Int64} = collect(1:n_temps) ## il primo elemento mi dice quale tra le temperature è associata al dataset 1
-    which_first::Int64 = 1
-    for iMCMC = 1:sample_to_save
-        for jMCMC = 1:thin_burnin
-
-            iterations += 1
-            #println(iterations)
-            #println("K = ", obj_mixture_mcmc.K[1], " - ", countmap(obj_mixture_mcmc.cluster))
-            #println(countmap(obj_mixture_mcmc.cluster))
-            #ProgressMeter.next!(p2; showvalues=[(:iterations, iterations)])
-            ProgressMeter.next!(p2; showvalues=[
-                (:iterations, iterations),
-                (:K, obj_mixture_mcmc[which_first].K[1]),
-                (:which_first_temperature, [which_first, temperatures[which_data_to_temp[which_first]]]),
-                #(:clusters, countmap(obj_mixture_mcmc[which_first].cluster)),
-                (:cc, sort(collect(countmap(obj_mixture_mcmc[which_first].cluster)); by=first))])
-
-            for it in 1:size(temperatures, 1)
-                #println(it)
-                sampling_mcmc(iterations, obj_graph_mcmc[it], obj_graph_prop[it], obj_mixture_mcmc[it], obj_mixture_prop[it], obj_data_mcmc[it], obj_data_prop[it], obj_prior, temperatures[which_data_to_temp[it]], adaptive_mcmc[it], obj_cohesion_mcmc[it], obj_cohesion_prop[it])
-            end
-
-
-            ### parallel tempering
-            if size(temperatures, 1) > 1
-
-
-                parallel_tempering(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, 20, temperatures, which_data_to_temp)
-
-            end
-
-            which_first = findall(x -> x == 1, which_data_to_temp)[1]
-            #println("which_first = ", which_first)
-        end
-        thin_burnin = thin
-        ## sample_to_save
-
-
-        zeta_out[:, iMCMC] = obj_mixture_mcmc[which_first].cluster
-        spanning_tree_out[:, :, iMCMC] = obj_graph_mcmc[which_first].graph_st
-        w_index_out[:, iMCMC] = (obj_graph_mcmc[which_first].weight_mat[index_node_weight_mat] .- minimum(obj_graph_mcmc[which_first].weight_mat[index_node_weight_mat])) ./ (maximum(obj_graph_mcmc[which_first].weight_mat[index_node_weight_mat]) - minimum(obj_graph_mcmc[which_first].weight_mat[index_node_weight_mat]))
 
 
 
-        sep_clust_out[:, :, iMCMC] = obj_mixture_mcmc[which_first].sep_clust
-        miss_edge_out[:, :, iMCMC] = obj_mixture_mcmc[which_first].miss_edge
-        n_cluster_out[iMCMC] = obj_mixture_mcmc[which_first].K[1]
+	adaptive_mcmc::Vector{MultiType1_V3} = [
+		MultiType1_V3(
+			parameters = amcmc[k].par_acc,
+			cov_init = amcmc[k].cov_init,
+			lambda_init = amcmc[k].lambda_init,
+			diag_mat = amcmc[k].diag_mat,
+			target_alpha = amcmc[k].target_alpha,
+			iter_start = 1,
+			iter_end = deepcopy(amcmc[k].iter_end),
+			par_a = deepcopy(amcmc[k].par_a),
+			par_b = deepcopy(amcmc[k].par_b),
+		) for k in 1:size(amcmc, 1)
+	]
 
-        mu_out[:, iMCMC] = obj_data_mcmc[which_first].mu
-        tau2_out[:, iMCMC] = obj_data_mcmc[which_first].tau2
-        sigma2_out[:, iMCMC] = obj_data_mcmc[which_first].sigma2
-        rho_out[:, iMCMC] = obj_data_mcmc[which_first].rho
-        gp_out[:, :, iMCMC] = obj_data_mcmc[which_first].gp
+	obj_cohesion_mcmc = create_same_object(cohesion)
+	obj_cohesion_prop = create_same_object(cohesion)
 
-        predictors_out[:, iMCMC] = obj_graph_mcmc[which_first].predictors
-        #K_out = zeros(Int64, sample_to_save)
-        #miss_edge_out = zeros(Int64, sample_to_save, 2 * (Kmax - 1))
-    end
+	## iterations
+	iterations = iter_mcmc.iterations
+	burnin = iter_mcmc.burnin
+	thin = iter_mcmc.thin
+	sample_to_save = Int64(floor((iterations - burnin) / thin))
+	thin_burnin = burnin
+	iterations::Int64 = 0
+	p2 = Progress(
+		burnin + (sample_to_save - 1) * thin,
+		desc = "iterations ",
+		offset = 0,
+		showspeed = true,
+	)
 
-    return (
-        iter_mcmc=iter_mcmc,
-        index_node_weight_mat=index_node_weight_mat,
-        zeta_out=zeta_out,
-        spanning_tree_out=spanning_tree_out,
-        w_index_out=w_index_out,
-        sep_clust_out=sep_clust_out,
-        miss_edge_out=miss_edge_out,
-        n_cluster_out=n_cluster_out,
-        mu_out=mu_out,
-        tau2_out=tau2_out,
-        sigma2_out=sigma2_out,
-        rho_out=rho_out,
-        gp_out=gp_out,
-        predictors_out=predictors_out
-    )
+
+
+	# output mcmc
+	zeta_out = zeros(Int64, n_points, sample_to_save)
+	K_out = zeros(Int64, sample_to_save)
+	miss_edge_out = zeros(Int64, sample_to_save, 2 * (obj_mixture_mcmc.Kmax - 1))
+	spanning_tree_out = zeros(Int64, n_points - 1, 2, sample_to_save)
+
+
+	### which w
+	mat_index_w_all::Matrix{Float64} = zeros(Int64, n_points, n_points)
+
+	for irow in 1:size(obj_graph_mcmc.neigh_graph, 1)
+
+		for icol_app in 1:size(obj_graph_mcmc.neigh_graph[irow], 1)
+
+			icol = obj_graph_mcmc.neigh_graph[irow][icol_app]
+			mat_index_w_all[irow, icol] = 1
+
+		end
+
+	end
+
+
+	index_node_weight_mat::Vector{Int64} = findall(x -> x != 0, mat_index_w_all[:])
+	w_index_out = zeros(Float64, size(index_node_weight_mat, 1), sample_to_save)
+
+	sep_clust_out = zeros(Int64, obj_mixture_mcmc.Kmax - 1, 2, sample_to_save)
+	miss_edge_out = zeros(Int64, obj_mixture_mcmc.Kmax - 1, 2, sample_to_save)
+
+	n_cluster_out = zeros(Int64, sample_to_save)
+
+	mu_out = zeros(Float64, obj_mixture_mcmc.Kmax, sample_to_save)
+	tau2_out = zeros(Float64, obj_mixture_mcmc.Kmax, sample_to_save)
+
+	if typeof(obj_data) == GpDataMarginalized_Vers9
+		sigma2_out = zeros(Float64, obj_mixture_mcmc.Kmax, sample_to_save)
+		rho_out = zeros(Float64, obj_mixture_mcmc.Kmax, sample_to_save)
+		gp_out = zeros(Float64, n_points, obj_mixture_mcmc.Kmax, sample_to_save)
+	elseif typeof(obj_data) == IndData_V1
+		sigma2_out = zeros(Float64, 0, 0)
+		rho_out = zeros(Float64, 0, 0)
+		gp_out = zeros(Float64, 0, 0, 0)
+	else
+		error("V1")
+	end
+
+
+	predictors_out = zeros(Float64, size(obj_graph_mcmc.predictors, 1), sample_to_save)
+
+	for k in 1:obj_mixture_mcmc.K[1]
+		#println("k", k)
+		update_param_cluster_with_conditioning(obj_data_mcmc, obj_mixture_mcmc, k::Int64)
+	end
+
+
+	### adapt 
+
+
+
+	#which_data_to_temp::Vector{Int64} = collect(1:n_temps) ## il primo elemento mi dice quale tra le temperature è associata al dataset 1
+	#which_first::Int64 = 1
+
+	## compute spanning tree
+	index_visited::Vector{Int64} = zeros(Int64, obj_graph_mcmc.n_points)
+	bool_is_the_same::Bool = true
+	index_visited .= 0
+	update_st(obj_graph_mcmc, index_visited)
+	it_worked_zeta = update_zeta(obj_mixture_mcmc, obj_graph_mcmc)
+	for k in 1:obj_mixture_mcmc.K[1]
+		update_which(obj_data_mcmc, obj_mixture_mcmc, k)
+		update_param_cluster_with_conditioning(obj_data_mcmc, obj_mixture_mcmc, k)
+	end
+
+	for iMCMC in 1:sample_to_save
+		for jMCMC in 1:thin_burnin
+
+			iterations += 1
+
+			ProgressMeter.next!(
+				p2;
+				showvalues = [
+					(:iterations, iterations),
+					(:cc, sort(collect(countmap(obj_mixture_mcmc.cluster)); by = first))],
+			)
+
+      # DESCRIPTION: Per i modelli possibili, uso il modello condizionato al GP perchè è più veloce computazionalmente
+      
+      to_conditional_model(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior)
+      sampling_w(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior,   obj_cohesion_mcmc, obj_cohesion_prop, amcmc_w; marg=false)
+      sampling_separator_multiple_try(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,  obj_cohesion_mcmc, obj_cohesion_prop; do_marg=false, n_try = 10)
+      sampling_separator_jump_multiple_try(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,   obj_cohesion_mcmc, obj_cohesion_prop; do_marg=false, n_try = 10)
+      
+
+
+      ## ! fine
+
+      ## ! campiono con la marginale
+      #from_full_to_marg(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, temperature)
+      to_marginal_model(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior)
+      sampling_all_parameters_marginal_to_gp(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior,   adaptive_mcmc, amcmc_phi, amcmc_tau2)
+      #update_which_par_cluster(obj_data_mcmc, obj_mixture_mcmc, temperature)
+
+      #sampling_separator(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, temperature, obj_cohesion_mcmc, obj_cohesion_prop)
+      #update_which_par_cluster(obj_data_mcmc, obj_mixture_mcmc, temperature)
+
+      #sampling_separator_jump(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, temperature, obj_cohesion_mcmc, obj_cohesion_prop)
+      #update_which_par_cluster(obj_data_mcmc, obj_mixture_mcmc, temperature)
+      
+      
+      sampling_ncluster(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 100)
+      #update_which_par_cluster(obj_data_mcmc, obj_mixture_mcmc, temperature)
+      
+      
+      sample_cohesion_par(obj_cohesion_mcmc, obj_graph_mcmc, obj_mixture_mcmc, obj_data_mcmc, obj_prior )
+      # ! fine
+			
+
+
+			
+			
+		end
+		thin_burnin = thin
+		## sample_to_save
+
+
+		zeta_out[:, iMCMC] = obj_mixture_mcmc.cluster
+		spanning_tree_out[:, :, iMCMC] = obj_graph_mcmc.graph_st
+		w_index_out[:, iMCMC] = obj_graph_mcmc.weight_mat[index_node_weight_mat]
+
+
+
+		sep_clust_out[:, :, iMCMC] = obj_mixture_mcmc.sep_clust
+		miss_edge_out[:, :, iMCMC] = obj_mixture_mcmc.miss_edge
+		n_cluster_out[iMCMC] = obj_mixture_mcmc.K[1]
+
+		mu_out[:, iMCMC] = obj_data_mcmc.mu
+		tau2_out[:, iMCMC] = obj_data_mcmc.tau2
+
+
+		predictors_out[:, iMCMC] = obj_graph_mcmc.predictors
+
+
+		if typeof(obj_data) == GpDataMarginalized_Vers9
+			sigma2_out[:, iMCMC] = obj_data_mcmc.sigma2
+			rho_out[:, iMCMC] = obj_data_mcmc.rho
+			gp_out[:, :, iMCMC] = obj_data_mcmc.gp
+		elseif typeof(obj_data) == IndData_V1
+
+
+		else
+			error("V1")
+		end
+
+		#K_out = zeros(Int64, sample_to_save)
+		#miss_edge_out = zeros(Int64, sample_to_save, 2 * (Kmax - 1))
+	end
+
+	return (
+		iter_mcmc = iter_mcmc,
+		index_node_weight_mat = index_node_weight_mat,
+		zeta_out = zeta_out,
+		spanning_tree_out = spanning_tree_out,
+		w_index_out = w_index_out,
+		sep_clust_out = sep_clust_out,
+		miss_edge_out = miss_edge_out,
+		n_cluster_out = n_cluster_out,
+		mu_out = mu_out,
+		tau2_out = tau2_out,
+		sigma2_out = sigma2_out,
+		rho_out = rho_out,
+		gp_out = gp_out,
+		predictors_out = predictors_out,
+	)
 
 
 end
