@@ -58,8 +58,10 @@ function sampling_w(
 			#zrow = obj_mixture_mcmc.cluster[irow]
 			#zcol = obj_mixture_mcmc.cluster[icol]
 
-			obj_graph_prop.weight_mat.data[irow, icol] = rand(Normal(obj_graph_mcmc.weight_mat.data[irow, icol], amcmc_w[irow, icol].sd[1]))
-      #obj_graph_prop.weight_mat.data[irow, icol] = obj_graph_mcmc.weight_mat.data[irow, icol]
+			#obj_graph_prop.weight_mat.data[irow, icol] = rand(Normal(obj_graph_mcmc.weight_mat.data[irow, icol], amcmc_w[irow, icol].sd[1]))
+
+			obj_graph_prop.weight_mat.data[irow, icol] = rand(Uniform(obj_graph_mcmc.weight_mat.data[irow, icol] - 0.1, obj_graph_mcmc.weight_mat.data[irow, icol] + 0.1))
+			#obj_graph_prop.weight_mat.data[irow, icol] = obj_graph_mcmc.weight_mat.data[irow, icol]
 			obj_graph_prop.weight_mat.data[icol, irow] = obj_graph_prop.weight_mat.data[irow, icol]
 
 
@@ -112,7 +114,26 @@ function sampling_w(
 					# controllo zeta
 					bool_is_the_same = randindex(obj_mixture_prop.cluster, obj_mixture_mcmc.cluster)[2] == 1
 
-					mapping_mat = matching_cluster!(best_perm, freq_table, obj_mixture_mcmc.cluster, obj_mixture_prop.cluster)
+					if bool_is_the_same == true
+
+						t_count = counts(obj_mixture_mcmc.cluster, obj_mixture_prop.cluster)
+						mapping_mat = Dict(i => i for i in 1:n_clust)
+
+						for kk in 1:n_clust
+
+							max_col = argmax(t_count[kk, :])
+							@assert count(>(0), t_count[kk, :]) == 1
+							mapping_mat[max_col] = kk
+
+						end
+						obj_mixture_prop.cluster .= getindex.(Ref(mapping_mat), obj_mixture_prop.cluster)
+
+
+					else
+
+						mapping_mat = matching_cluster!(best_perm, freq_table, obj_mixture_mcmc.cluster, obj_mixture_prop.cluster)
+					end
+
 					map_sep_clust!(mapping_mat, obj_mixture_prop.sep_clust, n_clust)
 
 
@@ -156,7 +177,7 @@ function sampling_w(
 							obj_mixture = obj_mixture_mcmc,
 							obj_data = obj_data_mcmc,
 						)
-					
+
 
 					if rand(Uniform(0.0, 1.0)) < exp(MH_ratio)
 						do_accept = true
@@ -164,24 +185,25 @@ function sampling_w(
 						do_accept = false
 					end
 
-        #println(MH_ratio)
-        #if irow > 1
-        #    error("dsd")
-        #end
+					#println(MH_ratio)
+					#if irow > 1
+					#    error("dsd")
+					#end
 
 				else
 					do_accept = false
-					
+
 				end
 
 			else
+
 				do_accept = false
-			
+
 			end
 
 
 			if do_accept
-				
+
 				for k in 1:obj_mixture_prop.Kmax
 					copy_from_to(obj_data_prop, obj_data_mcmc, k)
 				end
@@ -190,7 +212,7 @@ function sampling_w(
 
 
 			else
-				
+
 				for k in 1:obj_mixture_prop.Kmax
 					copy_from_to(obj_data_mcmc, obj_data_prop, k)
 				end
@@ -214,13 +236,13 @@ function sampling_w(
 	#for k in 1:n_clust
 
 	#	if marg == true
-  #    update_likelihood_marginal_to_GP(obj_data_mcmc, obj_mixture_mcmc, k)
-  #  else
-  #    update_likelihood_conditional_to_GP(obj_data_mcmc, obj_mixture_mcmc, k)
-  #  end
+	#    update_likelihood_marginal_to_GP(obj_data_mcmc, obj_mixture_mcmc, k)
+	#  else
+	#    update_likelihood_conditional_to_GP(obj_data_mcmc, obj_mixture_mcmc, k)
+	#  end
 	#end
 
-  
+
 
 
 	return nothing

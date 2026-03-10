@@ -140,7 +140,7 @@ function spatial_cluster_v1(;
 	K_out = zeros(Int64, sample_to_save)
 	miss_edge_out = zeros(Int64, sample_to_save, 2 * (obj_mixture_mcmc.Kmax - 1))
 	spanning_tree_out = zeros(Int64, n_points - 1, 2, sample_to_save)
-
+	likelihood_out = zeros(Float64, obj_mixture_mcmc.Kmax ,sample_to_save)
 
 	### which w
 	mat_index_w_all::Matrix{Float64} = zeros(Int64, n_points, n_points)
@@ -207,6 +207,7 @@ function spatial_cluster_v1(;
 		update_param_cluster_with_conditioning(obj_data_mcmc, obj_mixture_mcmc, k)
 	end
 
+	println([sample_to_save, thin_burnin, burnin, iterations, thin])
 	for iMCMC in 1:sample_to_save
 		for jMCMC in 1:thin_burnin
 
@@ -223,30 +224,18 @@ function spatial_cluster_v1(;
       
       to_conditional_model(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior)
       sampling_w(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior,   obj_cohesion_mcmc, obj_cohesion_prop, amcmc_w; marg=false)
-      sampling_separator_multiple_try(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,  obj_cohesion_mcmc, obj_cohesion_prop; do_marg=false, n_try = 10)
-      sampling_separator_jump_multiple_try(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,   obj_cohesion_mcmc, obj_cohesion_prop; do_marg=false, n_try = 10)
+      sampling_separator_multiple_try(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,  obj_cohesion_mcmc, obj_cohesion_prop; do_marg=false, n_try = 100)
+      sampling_separator_jump_multiple_try(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,   obj_cohesion_mcmc, obj_cohesion_prop; do_marg=false, n_try = 100)
       
-
-
-      ## ! fine
-
-      ## ! campiono con la marginale
-      #from_full_to_marg(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, temperature)
+      ### ! campiono con la marginale
+    
       to_marginal_model(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior)
       sampling_all_parameters_marginal_to_gp(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior,   adaptive_mcmc, amcmc_phi, amcmc_tau2)
-      #update_which_par_cluster(obj_data_mcmc, obj_mixture_mcmc, temperature)
+      
+      split_and_merge(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 1)
+      
+			sampling_ncluster(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 1)
 
-      #sampling_separator(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, temperature, obj_cohesion_mcmc, obj_cohesion_prop)
-      #update_which_par_cluster(obj_data_mcmc, obj_mixture_mcmc, temperature)
-
-      #sampling_separator_jump(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, temperature, obj_cohesion_mcmc, obj_cohesion_prop)
-      #update_which_par_cluster(obj_data_mcmc, obj_mixture_mcmc, temperature)
-      
-      
-      sampling_ncluster(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 100)
-      #update_which_par_cluster(obj_data_mcmc, obj_mixture_mcmc, temperature)
-      
-      
       sample_cohesion_par(obj_cohesion_mcmc, obj_graph_mcmc, obj_mixture_mcmc, obj_data_mcmc, obj_prior )
       # ! fine
 			
@@ -275,6 +264,10 @@ function spatial_cluster_v1(;
 
 		predictors_out[:, iMCMC] = obj_graph_mcmc.predictors
 
+		for k in 1:obj_mixture_mcmc.K[1]
+			likelihood_out[k, iMCMC] = obj_data_mcmc.log_likelihood[k]
+		end
+		
 
 		if typeof(obj_data) == GpDataMarginalized_Vers9
 			sigma2_out[:, iMCMC] = obj_data_mcmc.sigma2
@@ -306,6 +299,7 @@ function spatial_cluster_v1(;
 		rho_out = rho_out,
 		gp_out = gp_out,
 		predictors_out = predictors_out,
+		likelihood_out = likelihood_out,
 	)
 
 

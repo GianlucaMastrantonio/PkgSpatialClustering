@@ -715,6 +715,37 @@ end
 #end
 
 
+function move_to_minus1_parameters_cluster(
+    obj_data::IndData_V1,
+    obj_mixture_mcmc::TestMixture_V5,
+    index::Int64
+)
+
+    
+    Kmax = obj_mixture_mcmc.Kmax[1]
+    if index < Kmax
+
+        for k in index:(Kmax-1)
+
+            obj_data.mu[k] = obj_data.mu[k+1]
+            #obj_data.sigma2[k_sample] = obj_data_to_copy_from.sigma2[diff_set[1]]
+            obj_data.tau2[k] = obj_data.tau2[k+1]
+            #obj_data.rho[k_sample] = obj_data_to_copy_from.rho[diff_set[1]]
+            #obj_data.gp[:, k_sample] = obj_data_to_copy_from.gp[:, diff_set[1]]
+            obj_data.log_likelihood[k] = obj_data.log_likelihood[k+1]
+            #obj_data.sigma_mat[k_sample].data .= obj_data.sigma_mat[diff_set[1]].data
+            #obj_data.inv_sigma_mat[k_sample].data .= obj_data.inv_sigma_mat[diff_set[1]].data
+
+        end        
+
+    end
+
+    
+    
+
+end
+
+
 
 function change_label_cluster_and_parameters!(
     obj_data::IndData_V1,
