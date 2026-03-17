@@ -183,16 +183,17 @@ function GraphCluter_Vers8(;
 
     Dmatrix =  Matrix(Diagonal(sum(Wmatrix, dims=2)[:]))
     Lmatrix = Dmatrix - Wmatrix
-    lambda = eigen(Lmatrix).values
+
+    lambda = zeros(Float64,1)
 
     Dmatrix_neig_tap =  Matrix(Diagonal(sum(Wmatrix_neig_tap, dims=2)[:]))
     Lmatrix_neig_tap = Dmatrix_neig_tap - Wmatrix_neig_tap
-    lambda_neig_tap = eigen(Lmatrix_neig_tap).values
+    lambda_neig_tap = zeros(Float64,1)
 
     Dmatrix_dist_tap =  Matrix(Diagonal(sum(Wmatrix_dist_tap, dims=2)[:]))
     Lmatrix_dist_tap = Dmatrix_dist_tap - Wmatrix_dist_tap
     
-    lambda_dist_tap = eigen(Lmatrix_dist_tap).values
+    lambda_dist_tap = zeros(Float64,1)
 
 
 

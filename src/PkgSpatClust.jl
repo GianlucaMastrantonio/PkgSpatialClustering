@@ -15,6 +15,7 @@ using MetaGraphs
 using Clustering
 using Combinatorics
 using SpecialFunctions
+using SparseArrays
 
 
 #include(joinpath("assert.jl"))
@@ -46,6 +47,6 @@ include(joinpath("parallel_tempering.jl"))
 #include(joinpath("sampling_gp.jl"))
 
 export 
-GraphCluter_Vers8, IndData_V1, TestMixture_V5, spatial_cluster_v1, PriorsMod1_V7, GpDataMarginalized_Vers9, MultiType1_V3, CohesionFunction1_T1, CohesionFunctionDP_T2, UniType1_V5, LEROUX_Vers9, NoCohesionFunction1_T1
+GraphCluter_Vers8, IndData_V1, TestMixture_V5, spatial_cluster_v1, PriorsMod1_V7, GpDataMarginalized_Vers9, MultiType1_V3, CohesionFunction1_T1, CohesionFunctionDP_T2, UniType1_V5, LEROUXnoNugget_Vers6, NoCohesionFunction1_T1
 
 end # module PkgSpatClust

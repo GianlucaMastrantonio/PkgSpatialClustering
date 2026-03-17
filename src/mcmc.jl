@@ -61,8 +61,7 @@ function spatial_cluster_v1(;
 			tau2_init = deepcopy(obj_data.tau2),
 			rho_init = deepcopy(obj_data.rho),
 			obj_mixture = obj_mixture_mcmc,
-			obj_graph = obj_graph_mcmc,
-			temperature = temperatures,
+			obj_graph = obj_graph_mcmc
 		)
 
 		obj_data_prop = GpDataMarginalized_Vers9(
@@ -73,8 +72,7 @@ function spatial_cluster_v1(;
 			tau2_init = deepcopy(obj_data.tau2),
 			rho_init = deepcopy(obj_data.rho),
 			obj_mixture = obj_mixture_mcmc,
-			obj_graph = obj_graph_mcmc,
-			temperature = temperatures,
+			obj_graph = obj_graph_mcmc
 		)
 	elseif typeof(obj_data) == IndData_V1
 
@@ -90,6 +88,26 @@ function spatial_cluster_v1(;
 			obs = obj_data.obs,
 			mu_init = deepcopy(obj_data.mu),
 			tau2_init = deepcopy(obj_data.tau2),
+			obj_mixture = obj_mixture_mcmc,
+			obj_graph = obj_graph_mcmc,
+		)
+
+	elseif typeof(obj_data) == LEROUXnoNugget_Vers6
+		
+		obj_data_mcmc = LEROUXnoNugget_Vers6(
+			obs = obj_data.obs,
+			mu_init = deepcopy(obj_data.mu),
+			tau2_init = deepcopy(obj_data.tau2),
+			rho_init = deepcopy(obj_data.rho),
+			obj_mixture = obj_mixture_mcmc,
+			obj_graph = obj_graph_mcmc,
+		)
+
+		obj_data_prop = LEROUXnoNugget_Vers6(
+			obs = obj_data.obs,
+			mu_init = deepcopy(obj_data.mu),
+			tau2_init = deepcopy(obj_data.tau2),
+			rho_init = deepcopy(obj_data.rho),
 			obj_mixture = obj_mixture_mcmc,
 			obj_graph = obj_graph_mcmc,
 		)
@@ -176,6 +194,13 @@ function spatial_cluster_v1(;
 		sigma2_out = zeros(Float64, 0, 0)
 		rho_out = zeros(Float64, 0, 0)
 		gp_out = zeros(Float64, 0, 0, 0)
+	elseif typeof(obj_data) == LEROUXnoNugget_Vers6
+
+		sigma2_out = zeros(Float64, 0, 0)
+		rho_out = zeros(Float64, obj_mixture_mcmc.Kmax, sample_to_save)
+
+		gp_out = zeros(Float64, 0, 0, 0)
+
 	else
 		error("V1")
 	end
@@ -185,7 +210,7 @@ function spatial_cluster_v1(;
 
 	for k in 1:obj_mixture_mcmc.K[1]
 		#println("k", k)
-		update_param_cluster_with_conditioning(obj_data_mcmc, obj_mixture_mcmc, k::Int64)
+		update_likelihood_conditional_to_GP(obj_data_mcmc, obj_mixture_mcmc, k::Int64)
 	end
 
 
@@ -204,10 +229,23 @@ function spatial_cluster_v1(;
 	it_worked_zeta = update_zeta(obj_mixture_mcmc, obj_graph_mcmc)
 	for k in 1:obj_mixture_mcmc.K[1]
 		update_which(obj_data_mcmc, obj_mixture_mcmc, k)
-		update_param_cluster_with_conditioning(obj_data_mcmc, obj_mixture_mcmc, k)
+		update_likelihood_conditional_to_GP(obj_data_mcmc, obj_mixture_mcmc, k)
 	end
 
 	println([sample_to_save, thin_burnin, burnin, iterations, thin])
+	do_marg = true
+	if typeof(obj_data) == GpDataMarginalized_Vers9
+		do_marg = false
+	elseif typeof(obj_data) == IndData_V1
+		do_marg = true
+	elseif typeof(obj_data) == LEROUXnoNugget_Vers6
+
+		do_marg = true
+	else
+		error("V1")
+	end
+
+do_marg = true
 	for iMCMC in 1:sample_to_save
 		for jMCMC in 1:thin_burnin
 
@@ -221,20 +259,38 @@ function spatial_cluster_v1(;
 			)
 
       # DESCRIPTION: Per i modelli possibili, uso il modello condizionato al GP perchè è più veloce computazionalmente
+			#println(do_marg)
+			#println(typeof(obj_data_mcmc))
+		#	println("tt")
+      if do_marg == true
+				to_marginal_model(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior)
+			else
+				to_conditional_model(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior)
+			end
+			#println("sdsdsds")
       
-      to_conditional_model(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior)
-      sampling_w(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior,   obj_cohesion_mcmc, obj_cohesion_prop, amcmc_w; marg=false)
-      sampling_separator_multiple_try(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,  obj_cohesion_mcmc, obj_cohesion_prop; do_marg=false, n_try = 100)
-      sampling_separator_jump_multiple_try(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,   obj_cohesion_mcmc, obj_cohesion_prop; do_marg=false, n_try = 100)
+			
+			sampling_w(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior,   obj_cohesion_mcmc, obj_cohesion_prop, amcmc_w; marg=false)
+      sampling_separator_change_mst_all(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,  obj_cohesion_mcmc, obj_cohesion_prop; do_marg=false)
+			sampling_separator_multiple_try(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,  obj_cohesion_mcmc, obj_cohesion_prop; do_marg=do_marg, n_try = 100)
+			
+			#if typeof(obj_data) == LEROUXnoNugget_Vers6
+
+			#else
+			#	sampling_separator_jump_multiple_try(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop,   obj_cohesion_mcmc, obj_cohesion_prop; do_marg=do_marg, n_try = 20)
+			#end
+			
+			
       
       ### ! campiono con la marginale
+			
+			to_marginal_model(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior)
+			sampling_all_parameters_marginal_to_gp(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior,   adaptive_mcmc, amcmc_phi, amcmc_tau2)
+      
     
-      to_marginal_model(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior)
-      sampling_all_parameters_marginal_to_gp(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior,   adaptive_mcmc, amcmc_phi, amcmc_tau2)
+			split_and_merge(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 1, do_marg = true)
       
-      split_and_merge(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 1)
-      
-			sampling_ncluster(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 1)
+			sampling_ncluster(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 1, do_marg = true)
 
       sample_cohesion_par(obj_cohesion_mcmc, obj_graph_mcmc, obj_mixture_mcmc, obj_data_mcmc, obj_prior )
       # ! fine
@@ -275,7 +331,9 @@ function spatial_cluster_v1(;
 			gp_out[:, :, iMCMC] = obj_data_mcmc.gp
 		elseif typeof(obj_data) == IndData_V1
 
+		elseif typeof(obj_data) == LEROUXnoNugget_Vers6
 
+			rho_out[:, iMCMC] = obj_data_mcmc.rho
 		else
 			error("V1")
 		end
@@ -304,6 +362,8 @@ function spatial_cluster_v1(;
 
 
 end
+
+
 
 
 

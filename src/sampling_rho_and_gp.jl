@@ -164,42 +164,41 @@
 
 
 
-#function sampling_gp_cluster(iterations::Int64,
-#  obj_graph_mcmc::GraphCluter_Vers8,
-#  obj_graph_prop::GraphCluter_Vers8,
-#  obj_mixture_mcmc::TestMixture_V5,
-#  obj_mixture_prop::TestMixture_V5,
-#  obj_data_mcmc::TD,
-#  obj_data_prop::TD,
-#  obj_prior::PriorsMod1_V7,
-#  temperature::Float64) where {TD<:GeneralData}
+function sampling_gp_cluster(iterations::Int64,
+  obj_graph_mcmc::GraphCluter_Vers8,
+  obj_graph_prop::GraphCluter_Vers8,
+  obj_mixture_mcmc::TestMixture_V5,
+  obj_mixture_prop::TestMixture_V5,
+  obj_data_mcmc::TD,
+  obj_data_prop::TD,
+  obj_prior::PriorsMod1_V7) where {TD<:GeneralData}
   
-#  sigma_post::Symmetric{Float64,Matrix{Float64}} = Symmetric(zeros(Float64, obj_data_mcmc.n_points, obj_data_mcmc.n_points)) 
-#  mu_post::Vector{Float64} = zeros(Float64, obj_data_mcmc.n_points)
-#  for k in 1:obj_mixture_mcmc.K[1]
+  sigma_post::Symmetric{Float64,Matrix{Float64}} = Symmetric(zeros(Float64, obj_data_mcmc.n_points, obj_data_mcmc.n_points)) 
+  mu_post::Vector{Float64} = zeros(Float64, obj_data_mcmc.n_points)
+  for k in 1:obj_mixture_mcmc.K[1]
     
-#    #println([obj_data_mcmc.rho[k], obj_data_mcmc.tau2[k], obj_data_mcmc.sigma2[k]])
-#    sigma_post.data .= obj_data_mcmc.inv_sigma_mat[k]  
-#    mu_post .= sum(obj_data_mcmc.inv_sigma_mat[k], dims=2) .* obj_data_mcmc.mu[k]
-#    for i in 1:obj_data_mcmc.n_points
-#      k_iobs = obj_mixture_mcmc.cluster[i]
-#      if k == k_iobs
-#        sigma_post.data[i,i] += 1.0 / (obj_data_mcmc.tau2[k]*temperature)
-#        mu_post[i] += obj_data_mcmc.obs[i] / (obj_data_mcmc.tau2[k] * temperature)
-#      end
-#    end
+    #println([obj_data_mcmc.rho[k], obj_data_mcmc.tau2[k], obj_data_mcmc.sigma2[k]])
+    sigma_post.data .= obj_data_mcmc.inv_sigma_mat[k]  
+    mu_post .= sum(obj_data_mcmc.inv_sigma_mat[k], dims=2) .* obj_data_mcmc.mu[k]
+    for i in 1:obj_data_mcmc.n_points
+      k_iobs = obj_mixture_mcmc.cluster[i]
+      if k == k_iobs
+        sigma_post.data[i,i] += 1.0 / (obj_data_mcmc.tau2[k] )
+        mu_post[i] += obj_data_mcmc.obs[i] / (obj_data_mcmc.tau2[k] )
+      end
+    end
     
-#    sigma_post.data .= inv(cholesky(sigma_post))
-#    mu_post .= sigma_post * mu_post
+    sigma_post.data .= inv(cholesky(sigma_post))
+    mu_post .= sigma_post * mu_post
 
-#    obj_data_mcmc.gp[:,k] = rand(MvNormal(mu_post, sigma_post))
-#    obj_data_prop.gp[:,k] = obj_data_mcmc.gp[:,k]
+    obj_data_mcmc.gp[:,k] = rand(MvNormal(mu_post, sigma_post))
+    obj_data_prop.gp[:,k] = obj_data_mcmc.gp[:,k]
 
 
-#  end
+  end
   
 
-#end
+end
 
 
 

@@ -47,7 +47,7 @@ function compute_proposal_change_cluster_split_merge(;
 
 	end
 
-	return 0.0
+	#return 0.0
 	if to_k < from_k ## merge
 		return prob_proposal - log(from_k-1) - log(2.0)
 	else # split
@@ -275,23 +275,17 @@ function split_and_merge(
 				)
 	
 				map_sep_clust!(mapping_mat, obj_mixture_prop.sep_clust, n_clust)
+				sample_only_w(obj_graph_prop, obj_mixture_prop)
 				#  println([sort!(unique(obj_mixture_mcmc.cluster)), sort!(unique(obj_mixture_prop.cluster))])
 				for k in 1:(n_clust_prop-1)
 					update_which(obj_data_prop, obj_mixture_prop, k)
 					#  update_which(obj_data_mcmc, obj_mixture_mcmc, k)
 					if do_marg == true
-						update_likelihood_marginal_to_GP(
-							obj_data_prop,
-							obj_mixture_prop,
-							k,
-						)
+						update_marginal_model_param_k(iterations, obj_graph_prop, obj_mixture_prop, obj_data_prop, k)
+						update_likelihood_marginal_to_GP(obj_data_prop, 	obj_mixture_prop, k,)
 						update_likelihood_marginal_to_GP(obj_data_mcmc, obj_mixture_mcmc, k)
 					else
-						update_likelihood_conditional_to_GP(
-							obj_data_prop,
-							obj_mixture_prop,
-							k,
-						)
+						update_likelihood_conditional_to_GP(obj_data_prop, obj_mixture_prop, k,)
 						update_likelihood_conditional_to_GP(obj_data_mcmc, obj_mixture_mcmc, k)
 					end
 
@@ -300,6 +294,7 @@ function split_and_merge(
 				k = n_clust_prop
 				update_which(obj_data_prop, obj_mixture_prop, k)
 				if do_marg == true
+					update_marginal_model_param_k(iterations, obj_graph_prop, obj_mixture_prop, obj_data_prop, k)
 					update_likelihood_marginal_to_GP(obj_data_prop, obj_mixture_prop, k)
 				else
 					update_likelihood_conditional_to_GP(obj_data_prop, obj_mixture_prop, k)
@@ -409,7 +404,7 @@ function split_and_merge(
           #println(counts(obj_mixture_prop.cluster, obj_mixture_mcmc.cluster))
         end
 
-				
+				sample_only_w(obj_graph_prop, obj_mixture_prop)
 			
 				#    println([sort!(unique(obj_mixture_mcmc.cluster)), sort!(unique(obj_mixture_prop.cluster))])
 
@@ -418,6 +413,7 @@ function split_and_merge(
 
 
 					if do_marg == true
+						update_marginal_model_param_k(iterations, obj_graph_prop, obj_mixture_prop, obj_data_prop, k)
 						update_likelihood_marginal_to_GP(obj_data_prop, obj_mixture_prop, k)
 						update_likelihood_marginal_to_GP(obj_data_mcmc, obj_mixture_mcmc, k)
 					else
@@ -529,6 +525,8 @@ function split_and_merge(
 			copy_from_to(obj_graph_mcmc, obj_graph_prop)
 
 		end
+		sep_clust_update(obj_mixture_mcmc)
+		sep_clust_update(obj_mixture_prop)
 		#println("From ", n_clust, " ", n_clust_prop)
 		#println(do_accept)
 		#println((obj_mixture_mcmc.K[1]))
@@ -712,11 +710,13 @@ function sampling_ncluster(
 					obj_mixture_prop.cluster,
 				)
 				map_sep_clust!(mapping_mat, obj_mixture_prop.sep_clust, n_clust)
+				sample_only_w(obj_graph_prop, obj_mixture_prop)
 				#  println([sort!(unique(obj_mixture_mcmc.cluster)), sort!(unique(obj_mixture_prop.cluster))])
 				for k in 1:(n_clust_prop-1)
 					update_which(obj_data_prop, obj_mixture_prop, k)
 					#  update_which(obj_data_mcmc, obj_mixture_mcmc, k)
 					if do_marg == true
+						update_marginal_model_param_k(iterations, obj_graph_prop, obj_mixture_prop, obj_data_prop, k)
 						update_likelihood_marginal_to_GP(
 							obj_data_prop,
 							obj_mixture_prop,
@@ -737,6 +737,7 @@ function sampling_ncluster(
 				k = n_clust_prop
 				update_which(obj_data_prop, obj_mixture_prop, k)
 				if do_marg == true
+					update_marginal_model_param_k(iterations, obj_graph_prop, obj_mixture_prop, obj_data_prop, k)
 					update_likelihood_marginal_to_GP(obj_data_prop, obj_mixture_prop, k)
 				else
 					update_likelihood_conditional_to_GP(
@@ -822,7 +823,7 @@ function sampling_ncluster(
 					obj_mixture_prop.cluster,
 				)
 				map_sep_clust!(mapping_mat, obj_mixture_prop.sep_clust, n_clust_prop)
-
+				sample_only_w(obj_graph_prop, obj_mixture_prop)
 
 
 				#println("A")
@@ -843,6 +844,7 @@ function sampling_ncluster(
 					#  update_which(obj_data_mcmc, obj_mixture_mcmc, k)
 
 					if do_marg == true
+						update_marginal_model_param_k(iterations, obj_graph_prop, obj_mixture_prop, obj_data_prop, k)
 						update_likelihood_marginal_to_GP(obj_data_prop, obj_mixture_prop, k)
 						#  update_param_cluster(obj_data_mcmc, obj_mixture_mcmc, k, temperature)
 					else
@@ -855,9 +857,9 @@ function sampling_ncluster(
 				k = n_clust
 				#update_which(obj_data_mcmc, obj_mixture_mcmc, k)
 				if do_marg == true
-					#  update_param_cluster(obj_data_mcmc, obj_mixture_mcmc, k, temperature)
+					 update_likelihood_marginal_to_GP(obj_data_mcmc, obj_mixture_mcmc, k)
 				else
-					#update_param_cluster_conditional(obj_data_mcmc, obj_mixture_mcmc, k, temperature)
+					update_likelihood_conditional_to_GP(obj_data_mcmc, obj_mixture_mcmc, k)
 				end
 
 
@@ -1023,6 +1025,8 @@ function sampling_ncluster(
 			copy_from_to(obj_graph_mcmc, obj_graph_prop)
 
 		end
+		sep_clust_update(obj_mixture_mcmc)
+		sep_clust_update(obj_mixture_prop)
 		#println("From ", n_clust, " ", n_clust_prop)
 		#println(do_accept)
 		#println((obj_mixture_mcmc.K[1]))
