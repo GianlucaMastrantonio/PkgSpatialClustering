@@ -290,7 +290,7 @@ do_marg = true
     
 			split_and_merge(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 1, do_marg = true)
       
-			sampling_ncluster(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 1, do_marg = true)
+			#sampling_ncluster(iterations, obj_graph_mcmc, obj_graph_prop, obj_mixture_mcmc, obj_mixture_prop, obj_data_mcmc, obj_data_prop, obj_prior, obj_cohesion_mcmc, obj_cohesion_prop,   n_try_prob = 100, n_try_n = 1, do_marg = true)
 
       sample_cohesion_par(obj_cohesion_mcmc, obj_graph_mcmc, obj_mixture_mcmc, obj_data_mcmc, obj_prior )
       # ! fine

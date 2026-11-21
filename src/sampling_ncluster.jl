@@ -50,8 +50,9 @@ function compute_proposal_change_cluster_split_merge(;
 	#return 0.0
 	if to_k < from_k ## merge
 		return prob_proposal - log(from_k-1) - log(2.0)
-	else # split
-		return prob_proposal - log(sum(obj_data_from.n_which_obs[1:from_k] .> 1)) - log(obj_data_from.n_which_obs[index_to])   - log(2.0)
+	else # split/birth to maggiore di from
+		return prob_proposal - log(sum(obj_data_from.n_which_obs[1:from_k] .> 1)) - log(obj_data_from.n_which_obs[index_to])  # - log(2.0)
+		#return prob_proposal -  log(sum(obj_data_from.n_which_obs[1:from_k] .> 1))  -  log(obj_data_from.n_which_obs[index_to]-1) 
 	end
 
 
@@ -190,8 +191,9 @@ function split_and_merge(
           k_prop = sample(1:n_clust,1)[1]
           n_k_prop = obj_data_mcmc.n_which_obs[k_prop]
           iter_while += 1
-          if iter_while > 100
-            error("While troppo lungo")
+          if iter_while > 1000
+            println("While troppo lungo")
+						return nothing
           end
         end
         ### da rivedere
@@ -300,7 +302,7 @@ function split_and_merge(
 					update_likelihood_conditional_to_GP(obj_data_prop, obj_mixture_prop, k)
 				end
 
-
+				
 				for k in 1:n_clust
 					MH_ratio +=
 						obj_data_prop.log_likelihood[k] - obj_data_mcmc.log_likelihood[k]
@@ -327,9 +329,10 @@ function split_and_merge(
 					(n_clust_prop - 1) * log(obj_mixture_mcmc.prob[1]) -
 					(n_clust - 1) * log(obj_mixture_mcmc.prob[1])
 
-				# proposal
+				# proposal # 
 				MH_ratio += 
-        -compute_proposal_change_cluster_split_merge(from_k = n_clust,	to_k = n_clust_prop, Kmax = Kmax, nobs = obj_data_mcmc.n_points, obj_mixture_from = obj_mixture_mcmc, obj_mixture_to = obj_mixture_prop, index_to = k_prop, obj_data_from = obj_data_mcmc, obj_data_to = obj_data_prop) + compute_proposal_change_cluster_split_merge(from_k = n_clust_prop,	to_k = n_clust, Kmax = Kmax, nobs = obj_data_mcmc.n_points, obj_mixture_from = obj_mixture_prop, obj_mixture_to = obj_mixture_mcmc, index_to = k_prop, obj_data_from = obj_data_prop, obj_data_to = obj_data_mcmc)
+        -compute_proposal_change_cluster_split_merge(from_k = n_clust,	to_k = n_clust_prop, Kmax = Kmax, nobs = obj_data_mcmc.n_points, obj_mixture_from = obj_mixture_mcmc, obj_mixture_to = obj_mixture_prop, index_to = k_prop, obj_data_from = obj_data_mcmc, obj_data_to = obj_data_prop) + 
+				compute_proposal_change_cluster_split_merge(from_k = n_clust_prop,	to_k = n_clust, Kmax = Kmax, nobs = obj_data_mcmc.n_points, obj_mixture_from = obj_mixture_prop, obj_mixture_to = obj_mixture_mcmc, index_to = k_prop, obj_data_from = obj_data_prop, obj_data_to = obj_data_mcmc)
 
   
 				#println("A=", -compute_proposal_change_cluster(from_k=n_clust, to_k=n_clust_prop, Kmax = Kmax) +compute_proposal_change_cluster(from_k=n_clust_prop, to_k=n_clust, Kmax = Kmax))
@@ -346,7 +349,7 @@ function split_and_merge(
 
 			end
 
-			if n_clust_prop < n_clust
+			if n_clust_prop < n_clust # NOTE: cluster diminuiti
 				MH_ratio = 0.0
 				if n_clust_prop > 1
 					select_remove = sample(1:(n_clust_prop-1), 1)[1]
@@ -464,6 +467,20 @@ function split_and_merge(
 						obj_mixture = obj_mixture_mcmc,
 						obj_data = obj_data_mcmc,
 					)
+				if typeof(obj_cohesion_mcmc) == CohesionFunctionNobs_T2
+
+						ret = compute_cohesion(
+						obj_cohesion = obj_cohesion_mcmc,
+						obj_graph = obj_graph_mcmc,
+						obj_mixture = obj_mixture_mcmc,
+						obj_data = obj_data_mcmc,
+					)
+					if isinf(ret)
+						println("Coes Ing")
+						MH_ratio = Inf
+					end
+						
+				end
 				#a2 = MH_ratio
 				#println("Meno", [MH_ratio, (n_clust_prop - 1) * log(obj_mixture_mcmc.prob[1]) - (n_clust - 1) * log(obj_mixture_mcmc.prob[1]), -compute_proposal_change_cluster(from_k=n_clust, to_k=n_clust_prop, Kmax=Kmax, nobs=obj_data_mcmc.n_points) + compute_proposal_change_cluster(from_k=n_clust_prop, to_k=n_clust, Kmax=Kmax, nobs=obj_data_mcmc.n_points)])
 

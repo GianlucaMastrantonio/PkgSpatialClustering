@@ -37,6 +37,7 @@ struct CohesionFunctionDP_T2 <: CohesionFunction
 end
 
 
+
 function CohesionFunctionDP_T2(; parameter::Float64, do_samp::Bool=false)
 
     CohesionFunctionDP_T2([parameter], do_samp)
@@ -48,6 +49,38 @@ function create_same_object(obj::CohesionFunctionDP_T2)
     return CohesionFunctionDP_T2(parameter=obj.alpha[1], do_samp=obj.do_samp)
 
 end
+
+
+
+# ! Nobs
+struct CohesionFunctionNobs_T2 <: CohesionFunction
+
+    alpha::Vector{Float64}
+    do_samp::Bool
+    
+    function CohesionFunctionNobs_T2(alpha::Vector{Float64}, do_samp::Bool)
+
+        new(alpha, do_samp)
+
+    end
+
+end
+
+
+
+function CohesionFunctionNobs_T2(; parameter::Float64, do_samp::Bool=false)
+
+    CohesionFunctionNobs_T2([parameter], do_samp)
+
+end
+
+function create_same_object(obj::CohesionFunctionNobs_T2)
+
+    return CohesionFunctionNobs_T2(parameter=obj.alpha[1], do_samp=obj.do_samp)
+
+end
+
+
 
 
 
@@ -65,27 +98,43 @@ function compute_cohesion_app(obj_cohesion::NoCohesionFunction1_T1, obj_graph::G
 end
 function compute_cohesion_app(obj_cohesion::CohesionFunctionDP_T2, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD)::Float64 where {TD<:GeneralData}
 
-    clust_n = countmap(obj_mixture.cluster)
+    #clust_n = countmap(obj_mixture.cluster)
     #println("clust_n=", clust_n)
     log_ret::Float64 = 0.0
     log_alpha::Float64 = log(obj_cohesion.alpha[1])
-    for k in 1:length(clust_n)
-
-        log_ret += log_alpha + 1.0*logfactorial(clust_n[k] -1)
-
+    for k in 1:obj_mixture.K[1]
+        @assert obj_data.n_which_obs[k] > 0
+        log_ret += log_alpha + 1.0*logfactorial(obj_data.n_which_obs[k] -1)
     end
 
-    if length(clust_n) < obj_mixture.Kmax
-        for k in (length(clust_n)+1):obj_mixture.Kmax
-            log_ret += log_alpha
-        end
-    end
+    #if length(clust_n) < obj_mixture.Kmax
+    #    for k in (length(clust_n)+1):obj_mixture.Kmax
+    #        log_ret += log_alpha
+    #    end
+    #end
         
-
+#println("log_ret=",log_ret)
     #println("log_ret=",log_ret)
     return log_ret
 end
 
+
+function compute_cohesion_app(obj_cohesion::CohesionFunctionNobs_T2, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD)::Float64 where {TD<:GeneralData}
+
+    #clust_n = countmap(obj_mixture.cluster)
+    #println("clust_n=", clust_n)
+    log_ret::Float64 = 1.0
+    
+    for k in 1:obj_mixture.K[1]
+        @assert obj_data.n_which_obs[k] > 0
+        if (1.0*obj_data.n_which_obs[k]) <= obj_cohesion.alpha[1]
+            log_ret = -Inf
+        end
+        
+    end
+    
+    return log_ret
+end
 
 
 #function compute_cohesion(; obj_cohesion::NoCohesionFunction1_T1, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD)::Float64 where {TD<:GeneralData}
@@ -102,6 +151,12 @@ end
 #    sample_cohesion_par_app(obj_cohesion, obj_graph, obj_mixture, obj_data, obj_prior)
 
 #end
+
+function sample_cohesion_par(obj_cohesion::CohesionFunctionNobs_T2, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD, obj_prior::PriorsMod1_V7) where {TD<:GeneralData}
+
+     
+
+end
 
 function sample_cohesion_par(obj_cohesion::NoCohesionFunction1_T1, obj_graph::GraphCluter_Vers8, obj_mixture::TestMixture_V5, obj_data::TD, obj_prior::PriorsMod1_V7) where {TD<:GeneralData}
 
@@ -134,3 +189,7 @@ function sample_cohesion_par(obj_cohesion::CohesionFunctionDP_T2, obj_graph::Gra
 
     
 end
+
+
+
+
